@@ -413,7 +413,7 @@ def process_job(job: dict):
         # ── Gemini cover slide (Friday Remote → OpenRouter → HTML fallback) ──
         prompt = slide.get("image_prompt", "")
         image_bytes = None
-        render_method = "friday_remote"
+        render_method = "browser_vnc"
 
         # Attempt 1: Friday Remote (Gemini)
         for attempt in range(1, MAX_SLIDE_RETRIES + 1):
