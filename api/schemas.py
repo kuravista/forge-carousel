@@ -113,5 +113,8 @@ class JobListResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     queue_depth: int
-    friday_remote_ok: bool
-    friday_extensions: int
+    browser_ok: bool = False
+    # ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+    # friday_remote_ok: bool
+    # friday_extensions: int
+    # ── end friday remote ──

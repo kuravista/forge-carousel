@@ -1,17 +1,18 @@
 """Carousel Forge API — FastAPI gateway.
 
 Generate Instagram/TikTok carousel images from a topic.
-Uses Friday Remote for image gen (Gemini/ChatGPT) + R2 for storage.
+Uses Browser VNC (ChatGPT, Agent Browser) for image gen + R2 for storage.
 """
 import sys
 import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
-from config import API_PORT, CORS_ORIGINS, FRIDAY_REMOTE_URL
+from config import API_PORT, CORS_ORIGINS
 from schemas import (
     CreateJobRequest, JobResponse, JobListResponse, HealthResponse, SlideInfo,
 )
@@ -57,28 +58,40 @@ async def health():
         queue = {r["status"]: r["cnt"] for r in rows}
         depth = queue.get("pending", 0) + queue.get("running", 0)
 
-        # Check Friday Remote
-        friday_ok = False
-        friday_ext = 0
-        try:
-            import urllib.request
-            fr_req = urllib.request.Request(f"{FRIDAY_REMOTE_URL}/health")
-            fr_req.add_header("User-Agent", "CarouselForge/1.0")
-            resp = urllib.request.urlopen(fr_req, timeout=5)
-            data = json.loads(resp.read())
-            friday_ext = data.get("extensions", 0)
-            friday_ok = friday_ext > 0
-        except Exception:
-            pass
+        # Browser VNC health (replaces Friday Remote, Aug 18 2026)
+        browser_ok = False
+        if os.environ.get("BROWSER_IMAGE_ENABLED", "false").lower() == "true":
+            try:
+                _shared = Path(__file__).resolve().parent.parent.parent / "shared"
+                sys.path.insert(0, str(_shared))
+                import browser_image as _bi
+                browser_ok = _bi.check_health()
+            except Exception:
+                pass
+
+        # ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+        # (uncomment + set BROWSER_IMAGE_ENABLED=false + pm2 restart to roll back)
+        # friday_ok = False
+        # friday_ext = 0
+        # try:
+        #     import urllib.request
+        #     fr_req = urllib.request.Request(f"{FRIDAY_REMOTE_URL}/health")
+        #     fr_req.add_header("User-Agent", "CarouselForge/1.0")
+        #     resp = urllib.request.urlopen(fr_req, timeout=5)
+        #     data = json.loads(resp.read())
+        #     friday_ext = data.get("extensions", 0)
+        #     friday_ok = friday_ext > 0
+        # except Exception:
+        #     pass
+        # ── end friday remote ──
 
         return HealthResponse(
             status="ok",
             queue_depth=depth,
-            friday_remote_ok=friday_ok,
-            friday_extensions=friday_ext,
+            browser_ok=browser_ok,
         )
     except Exception:
-        return HealthResponse(status="degraded", queue_depth=0, friday_remote_ok=False, friday_extensions=0)
+        return HealthResponse(status="degraded", queue_depth=0, browser_ok=False)
 
 
 @app.post("/jobs", response_model=JobResponse)

@@ -2,7 +2,7 @@
 """Carousel Forge — Background Worker.
 
 Polls PostgreSQL for pending jobs, generates carousel slide images via
-Friday Remote (Gemini/ChatGPT), uploads to R2, updates DB per slide.
+Browser VNC (ChatGPT, Agent Browser), uploads to R2, updates DB per slide.
 """
 import sys
 import os
@@ -13,9 +13,28 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "api"))
 
+# Browser image (Agent Browser VNC) — shared module, proven pilot Aug 18 2026
+sys.path.insert(0, str(PROJECT_ROOT.parent / "shared"))
+BROWSER_IMAGE_ENABLED = os.environ.get("BROWSER_IMAGE_ENABLED", "false").lower() == "true"
+browser_image = None
+if BROWSER_IMAGE_ENABLED:
+    try:
+        import browser_image
+    except Exception as e:
+        print(f"  ⚠️ browser_image import failed: {e}")
+        browser_image = None
+
 from db import query_one, execute, query
+# ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+# (uncomment + set BROWSER_IMAGE_ENABLED=false + pm2 restart to roll back)
+# from config import (
+#     FRIDAY_REMOTE_URL, FRIDAY_EXT_ID, FRIDAY_REMOTE_API_KEY,
+#     SLIDE_COOLDOWN, MAX_SLIDE_RETRIES,
+#     POLL_INTERVAL, PROVIDER_URLS,
+#     IMAGE_POLL_INTERVAL, IMAGE_MAX_WAIT,
+# )
+# ── end friday remote ──
 from config import (
-    FRIDAY_REMOTE_URL, FRIDAY_EXT_ID, FRIDAY_REMOTE_API_KEY,
     SLIDE_COOLDOWN, MAX_SLIDE_RETRIES,
     POLL_INTERVAL, PROVIDER_URLS,
     IMAGE_POLL_INTERVAL, IMAGE_MAX_WAIT,
@@ -113,144 +132,172 @@ def _generate_cover_html_fallback(slide: dict, config: dict) -> bytes | None:
         return None
 
 
-def _friday_cmd(cmd_type: str, timeout: int = 30, **extra) -> dict:
-    """Send a command to Friday Remote (with auth)."""
-    payload = {"extensionId": FRIDAY_EXT_ID, "type": cmd_type, **extra}
-    data = json.dumps(payload).encode()
-    headers = {"Content-Type": "application/json", "User-Agent": "CarouselForge/1.0"}
-    if FRIDAY_REMOTE_API_KEY:
-        headers["x-api-key"] = FRIDAY_REMOTE_API_KEY
-    req = urllib.request.Request(
-        f"{FRIDAY_REMOTE_URL}/command",
-        data=data,
-        headers=headers,
-    )
-    resp = urllib.request.urlopen(req, timeout=timeout)
-    return json.loads(resp.read())
+# ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+# (uncomment + set BROWSER_IMAGE_ENABLED=false + pm2 restart to roll back)
+# def _friday_cmd(cmd_type: str, timeout: int = 30, **extra) -> dict:
+#     """Send a command to Friday Remote (with auth)."""
+#     payload = {"extensionId": FRIDAY_EXT_ID, "type": cmd_type, **extra}
+#     data = json.dumps(payload).encode()
+#     headers = {"Content-Type": "application/json", "User-Agent": "CarouselForge/1.0"}
+#     if FRIDAY_REMOTE_API_KEY:
+#         headers["x-api-key"] = FRIDAY_REMOTE_API_KEY
+#     req = urllib.request.Request(
+#         f"{FRIDAY_REMOTE_URL}/command",
+#         data=data,
+#         headers=headers,
+#     )
+#     resp = urllib.request.urlopen(req, timeout=timeout)
+#     return json.loads(resp.read())
+#
+#
+# def _check_health() -> tuple[bool, int]:
+#     """Check Friday Remote health. Returns (ok, extension_count)."""
+#     try:
+#         req = urllib.request.Request(f"{FRIDAY_REMOTE_URL}/health")
+#         req.add_header("User-Agent", "CarouselForge/1.0")
+#         resp = urllib.request.urlopen(req, timeout=10)
+#         data = json.loads(resp.read())
+#         ext = data.get("extensions", 0)
+#         return ext > 0, ext
+#     except Exception:
+#         return False, 0
+# ── end friday remote ──
 
 
-def _check_health() -> tuple[bool, int]:
-    """Check Friday Remote health. Returns (ok, extension_count)."""
-    try:
-        req = urllib.request.Request(f"{FRIDAY_REMOTE_URL}/health")
-        req.add_header("User-Agent", "CarouselForge/1.0")
-        resp = urllib.request.urlopen(req, timeout=10)
-        data = json.loads(resp.read())
-        ext = data.get("extensions", 0)
-        return ext > 0, ext
-    except Exception:
-        return False, 0
+def _generate_slide_image(prompt: str, provider: str):
+    """Generate a slide image via Browser VNC (ChatGPT, Agent Browser).
 
-
-def _generate_slide_image(prompt: str, provider: str) -> bytes | None:
-    """Generate a single image via Friday Remote.
-
-    Returns: JPEG image bytes, "RATE_LIMIT" sentinel, or None.
-    Always cleans up Friday Remote tabs on exit.
+    Returns: image bytes, "RATE_LIMIT" sentinel, or None.
+    (Friday Remote version preserved in comments below.)
     """
-    url = PROVIDER_URLS.get(provider, PROVIDER_URLS["gemini"])
-
-    # Cleanup previous tabs
-    _friday_cmd("cleanupFridayTabs")
-    time.sleep(2)
-
-    # Navigate
-    _friday_cmd("navigate", url=url)
-    time.sleep(5)
-
-    # Click input area FIRST — execCommand('insertText') requires focus
-    _friday_cmd("click", selector="div[contenteditable=true]")
-    time.sleep(1)
-
-    # Paste prompt
-    _friday_cmd("paste", text=prompt.strip())
-    time.sleep(2)
-
-    # Submit
-    _friday_cmd("pressEnter")
-
-    try:
-        # Poll for image
-        print(f"      polling (max {IMAGE_MAX_WAIT}s, every {IMAGE_POLL_INTERVAL}s)...")
-        start = time.time()
-        while time.time() - start < IMAGE_MAX_WAIT:
-            time.sleep(IMAGE_POLL_INTERVAL)
-            try:
-                result = _friday_cmd("getImageData")
-
-                # Friday Remote returns: { "type":"response", "success":true, "data":[ {src,height,width,alt}, ... ] }
-                # Also handle alternative shapes for robustness
-                images = result.get("data", [])
-                if not images:
-                    images = result.get("result", {}).get("data", [])
-                if not images:
-                    images = result.get("result", {}).get("images", [])
-                if not images:
-                    images = result.get("images", [])
-
-                # Filter: only real AI-generated images (skip SVG icons, tiny images)
-                real_images = []
-                for img in images:
-                    if isinstance(img, str):
-                        real_images.append(img)
-                        continue
-                    if not isinstance(img, dict):
-                        continue
-                    src = img.get("src") or img.get("url") or ""
-                    # Skip icons/SVGs (usually <200px, or .svg extension, or gstatic URLs)
-                    if ".svg" in src or "gstatic" in src:
-                        continue
-                    w = img.get("width", 0)
-                    h = img.get("height", 0)
-                    if w and h and (w < 400 or h < 400):
-                        continue
-                    if src:
-                        real_images.append(src)
-
-                if real_images:
-                    img_url = real_images[0]
-                    elapsed = int(time.time() - start)
-                    print(f"      image found ({elapsed}s)! {img_url[:60]}...")
-                    dl = _friday_cmd("fetchImageAsBase64", url=img_url, timeout=95)
-                    # Response format: { "dataUrl": "data:image/jpeg;base64,..." }
-                    data_url = dl.get("dataUrl", "") or dl.get("result", {}).get("dataUrl", "")
-                    if data_url:
-                        # Strip "data:image/jpeg;base64," prefix
-                        import re as _re
-                        b64 = _re.sub(r"^data:image/\w+;base64,", "", data_url)
-                        if b64:
-                            img_bytes = base64.b64decode(b64)
-                            print(f"      downloaded ({len(img_bytes):,} bytes)")
-                            return img_bytes
-                    # Fallback: check raw base64 key
-                    b64 = dl.get("base64", "") or dl.get("result", {}).get("base64", "")
-                    if b64:
-                        img_bytes = base64.b64decode(b64)
-                        print(f"      downloaded ({len(img_bytes):,} bytes)")
-                        return img_bytes
-                    print(f"      download failed (no data), keys={list(dl.keys())}")
-            except Exception as e:
-                print(f"      poll error: {e}")
-
-        # Check for rate limit
+    if BROWSER_IMAGE_ENABLED and browser_image:
         try:
-            page = _friday_cmd("getPageText")
-            text = str(page.get("result", {}).get("text", "")).lower()
-            if "limit" in text or "quota" in text or "penuh" in text:
-                print(f"      RATE LIMIT detected on {provider}")
-                return "RATE_LIMIT"  # special sentinel
-        except Exception:
-            pass
+            if browser_image.check_health():
+                data = browser_image.generate_image(prompt, "chatgpt")
+                if data:
+                    print(f"      browser_vnc image ({len(data):,} bytes)")
+                    return data
+                print(f"      browser_vnc returned None")
+            else:
+                print(f"      browser_vnc not healthy")
+        except Exception as e:
+            print(f"      browser_vnc ERROR: {e}")
+    return None
 
-        print(f"      timeout: no image after {IMAGE_MAX_WAIT}s")
-        return None
-    finally:
-        # Always close Friday Remote tabs - keeps Chrome clean
-        try:
-            _friday_cmd("cleanupFridayTabs")
-            print(f"      tabs cleaned up")
-        except Exception:
-            pass
+
+# ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+# (uncomment + set BROWSER_IMAGE_ENABLED=false + pm2 restart to roll back)
+# def _generate_slide_image(prompt: str, provider: str) -> bytes | None:
+#     """Generate a single image via Friday Remote.
+#
+#     Returns: JPEG image bytes, "RATE_LIMIT" sentinel, or None.
+#     Always cleans up Friday Remote tabs on exit.
+#     """
+#     url = PROVIDER_URLS.get(provider, PROVIDER_URLS["gemini"])
+#
+#     # Cleanup previous tabs
+#     _friday_cmd("cleanupFridayTabs")
+#     time.sleep(2)
+#
+#     # Navigate
+#     _friday_cmd("navigate", url=url)
+#     time.sleep(5)
+#
+#     # Click input area FIRST — execCommand('insertText') requires focus
+#     _friday_cmd("click", selector="div[contenteditable=true]")
+#     time.sleep(1)
+#
+#     # Paste prompt
+#     _friday_cmd("paste", text=prompt.strip())
+#     time.sleep(2)
+#
+#     # Submit
+#     _friday_cmd("pressEnter")
+#
+#     try:
+#         # Poll for image
+#         print(f"      polling (max {IMAGE_MAX_WAIT}s, every {IMAGE_POLL_INTERVAL}s)...")
+#         start = time.time()
+#         while time.time() - start < IMAGE_MAX_WAIT:
+#             time.sleep(IMAGE_POLL_INTERVAL)
+#             try:
+#                 result = _friday_cmd("getImageData")
+#
+#                 # Friday Remote returns: { "type":"response", "success":true, "data":[ {src,height,width,alt}, ... ] }
+#                 # Also handle alternative shapes for robustness
+#                 images = result.get("data", [])
+#                 if not images:
+#                     images = result.get("result", {}).get("data", [])
+#                 if not images:
+#                     images = result.get("result", {}).get("images", [])
+#                 if not images:
+#                     images = result.get("images", [])
+#
+#                 # Filter: only real AI-generated images (skip SVG icons, tiny images)
+#                 real_images = []
+#                 for img in images:
+#                     if isinstance(img, str):
+#                         real_images.append(img)
+#                         continue
+#                     if not isinstance(img, dict):
+#                         continue
+#                     src = img.get("src") or img.get("url") or ""
+#                     # Skip icons/SVGs (usually <200px, or .svg extension, or gstatic URLs)
+#                     if ".svg" in src or "gstatic" in src:
+#                         continue
+#                     w = img.get("width", 0)
+#                     h = img.get("height", 0)
+#                     if w and h and (w < 400 or h < 400):
+#                         continue
+#                     if src:
+#                         real_images.append(src)
+#
+#                 if real_images:
+#                     img_url = real_images[0]
+#                     elapsed = int(time.time() - start)
+#                     print(f"      image found ({elapsed}s)! {img_url[:60]}...")
+#                     dl = _friday_cmd("fetchImageAsBase64", url=img_url, timeout=95)
+#                     # Response format: { "dataUrl": "data:image/jpeg;base64,..." }
+#                     data_url = dl.get("dataUrl", "") or dl.get("result", {}).get("dataUrl", "")
+#                     if data_url:
+#                         # Strip "data:image/jpeg;base64," prefix
+#                         import re as _re
+#                         b64 = _re.sub(r"^data:image/\w+;base64,", "", data_url)
+#                         if b64:
+#                             img_bytes = base64.b64decode(b64)
+#                             print(f"      downloaded ({len(img_bytes):,} bytes)")
+#                             return img_bytes
+#                     # Fallback: check raw base64 key
+#                     b64 = dl.get("base64", "") or dl.get("result", {}).get("base64", "")
+#                     if b64:
+#                         img_bytes = base64.b64decode(b64)
+#                         print(f"      downloaded ({len(img_bytes):,} bytes)")
+#                         return img_bytes
+#                     print(f"      download failed (no data), keys={list(dl.keys())}")
+#             except Exception as e:
+#                 print(f"      poll error: {e}")
+#
+#         # Check for rate limit
+#         try:
+#             page = _friday_cmd("getPageText")
+#             text = str(page.get("result", {}).get("text", "")).lower()
+#             if "limit" in text or "quota" in text or "penuh" in text:
+#                 print(f"      RATE LIMIT detected on {provider}")
+#                 return "RATE_LIMIT"  # special sentinel
+#         except Exception:
+#             pass
+#
+#         print(f"      timeout: no image after {IMAGE_MAX_WAIT}s")
+#         return None
+#     finally:
+#         # Always close Friday Remote tabs - keeps Chrome clean
+#         try:
+#             _friday_cmd("cleanupFridayTabs")
+#             print(f"      tabs cleaned up")
+#         except Exception:
+#             pass
+# ── end friday remote ──
+
 
 
 def _upload_to_r2(image_bytes: bytes, job_id: int, slide_n: int) -> str:
@@ -777,16 +824,20 @@ def get_next_pending() -> dict | None:
 def main_loop():
     print("=" * 60)
     print("  Carousel Forge Worker")
-    print(f"  Poll: {POLL_INTERVAL}s | Friday: {FRIDAY_REMOTE_URL}")
+    print(f"  Poll: {POLL_INTERVAL}s | Browser VNC: {BROWSER_IMAGE_ENABLED}")
     print("=" * 60)
 
-    # Check Friday Remote at startup
-    ok, ext = _check_health()
-    if ok:
-        print(f"  Friday Remote: OK ({ext} extension(s))")
+    # Check image backend at startup (Browser VNC, replaces Friday Remote)
+    browser_ok = False
+    if BROWSER_IMAGE_ENABLED and browser_image:
+        try:
+            browser_ok = browser_image.check_health()
+        except Exception:
+            browser_ok = False
+    if browser_ok:
+        print(f"  Browser VNC: OK (chatgpt via Agent Browser)")
     else:
-        print(f"  ⚠️  Friday Remote: no extension connected")
-        print(f"  Worker will block jobs until extension connects")
+        print(f"  ⚠️  Browser VNC: not available — covers fall back to OpenRouter")
 
     while True:
         try:
@@ -800,16 +851,21 @@ def main_loop():
             if status == "configuring":
                 process_config_pending(job)
             else:
-                # Check Friday Remote before processing image slides
+                # Image-backend gate (Browser VNC; Friday Remote retired Aug 18)
                 template = job.get("template", "ai_illustrated")
-                ok, ext = _check_health()
-                if not ok:
+                browser_ok = False
+                if BROWSER_IMAGE_ENABLED and browser_image:
+                    try:
+                        browser_ok = browser_image.check_health()
+                    except Exception:
+                        browser_ok = False
+                if not browser_ok:
                     if template == "hybrid_cover":
-                        print(f"\n  ⚠️  Friday Remote: no extension. Cover slide will fail, but content slides (HTML) will proceed.")
+                        print(f"\n  ⚠️  Browser VNC unavailable: cover will fall back to OpenRouter; content slides (HTML) proceed.")
                     else:
-                        print(f"\n  ⚠️  Friday Remote: no extension. Blocking job #{job['id']}")
+                        print(f"\n  ⚠️  Browser VNC unavailable. Blocking job #{job['id']}")
                         execute(
-                            "UPDATE jobs SET status = 'blocked', error = 'friday_remote_no_extension' WHERE id = %s",
+                            "UPDATE jobs SET status = 'blocked', error = 'browser_vnc_unavailable' WHERE id = %s",
                             (job["id"],),
                         )
                         time.sleep(POLL_INTERVAL)

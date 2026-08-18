@@ -24,9 +24,12 @@ CORS_ORIGINS = [
 ]
 
 # Friday Remote
-FRIDAY_REMOTE_URL = os.environ.get("FRIDAY_REMOTE_URL", "https://ws-friday.wuz.web.id")
-FRIDAY_EXT_ID = os.environ.get("FRIDAY_EXT_ID", "mjaapemffpalnidildnkdnnanpghfpgp")
-FRIDAY_REMOTE_API_KEY = os.environ.get("FRIDAY_API_KEY", "")
+# ── FRIDAY REMOTE disabled Aug 18 2026 — browser VNC replaces it ──
+# (uncomment + set BROWSER_IMAGE_ENABLED=false + pm2 restart to roll back)
+# FRIDAY_REMOTE_URL = os.environ.get("FRIDAY_REMOTE_URL", "https://ws-friday.wuz.web.id")
+# FRIDAY_EXT_ID = os.environ.get("FRIDAY_EXT_ID", "mjaapemffpalnidildnkdnnanpghfpgp")
+# FRIDAY_REMOTE_API_KEY = os.environ.get("FRIDAY_API_KEY", "")
+# ── end friday remote ──
 
 # Provider URLs
 PROVIDER_URLS = {
