@@ -1,0 +1,1 @@
+/openclaw/hermes/agents/sunday/promos/promo_pool.py

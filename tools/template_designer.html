@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carousel Template Designer — Live Editor</title>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     CAROUSEL TEMPLATE DESIGNER
+     Buka file ini di browser. Edit CSS di kiri, preview di kanan.
+     1080×1350 (4:5 Instagram/TikTok format)
+
+     CARANYA:
+     1. Copy block CSS dari salah satu layout di bawah
+     2. Modify sesuka lo
+     3. Klik "Render to JPEG" buat download hasilnya
+     4. Kalau udah puas, paste CSS-nya ke html_renderer.py
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Display: Fraunces (variable serif, optical sizing) | Body: DM Sans | Mono: JetBrains Mono -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=DM+Sans:opsz,wght@9..40,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   EDITOR UI (bukan bagian dari carousel)
+   ═══════════════════════════════════════════════════════════════ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #0f0f13;
+  color: #e4e4e7;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Editor panel (left) */
+.editor {
+  width: 480px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1a1a22;
+  border-right: 1px solid #27272a;
+}
+
+.editor-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #27272a;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.editor-header h1 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.editor-header .badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 100px;
+  background: #6366f1;
+  color: white;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Controls */
+.controls {
+  padding: 16px 20px;
+  border-bottom: 1px solid #27272a;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.control-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.control-row label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #71717a;
+  width: 70px;
+  flex-shrink: 0;
+}
+
+.control-row select,
+.control-row input[type="text"] {
+  flex: 1;
+  background: #0f0f13;
+  border: 1px solid #27272a;
+  color: #e4e4e7;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+}
+
+.control-row select:focus,
+.control-row input:focus {
+  border-color: #6366f1;
+}
+
+.color-swatches {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.color-input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #27272a;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-input::-webkit-color-swatch { border: none; border-radius: 4px; }
+
+/* CSS textarea */
+.editor-label {
+  padding: 12px 20px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.editor-label .copy-btn {
+  font-size: 11px;
+  color: #6366f1;
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-weight: 500;
+}
+
+.editor-label .copy-btn:hover { text-decoration: underline; }
+
+.css-editor {
+  flex: 1;
+  background: #0f0f13;
+  border: none;
+  color: #e4e4e7;
+  padding: 12px 20px;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+
+.editor-actions {
+  padding: 12px 20px;
+  border-top: 1px solid #27272a;
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s;
+}
+
+.btn:hover { opacity: 0.85; }
+
+.btn-primary {
+  background: #6366f1;
+  color: white;
+}
+
+.btn-secondary {
+  background: #27272a;
+  color: #e4e4e7;
+}
+
+.btn-export {
+  background: #059669;
+  color: white;
+  margin-left: auto;
+}
+
+/* Preview panel (right) */
+.preview-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #18181b;
+  overflow: auto;
+  padding: 40px;
+}
+
+.preview-info {
+  position: fixed;
+  top: 16px;
+  right: 24px;
+  font-size: 11px;
+  color: #52525b;
+  font-family: 'JetBrains Mono', monospace;
+  z-index: 10;
+}
+
+.preview-scale-wrap {
+  position: relative;
+}
+
+/* The actual slide preview — scaled down from 1080×1350 */
+.slide-viewport {
+  width: 432px;   /* 1080 × 0.4 */
+  height: 540px;  /* 1350 × 0.4 */
+  position: relative;
+  transform-origin: top left;
+  /* transform: scale(0.4); -- applied via JS */
+  background: white;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.4);
+  overflow: hidden;
+}
+
+/* Scale wrapper trick */
+.scale-wrapper {
+  width: 432px;
+  height: 540px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.scale-inner {
+  width: 1080px;
+  height: 1350px;
+  transform-origin: top left;
+  position: relative;
+}
+
+</style>
+</head>
+<body>
+
+<!-- ═══ LEFT PANEL: EDITOR ═══ -->
+<div class="editor">
+
+  <div class="editor-header">
+    <h1>🎨 Carousel Template Designer</h1>
+    <span class="badge">Live</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+
+    <div class="control-row">
+      <label>Layout</label>
+      <select id="layoutSelect" onchange="loadLayout()">
+        <option value="numbered_tip">numbered_tip — Big number + title</option>
+        <option value="quote">quote — Editorial pull-quote</option>
+        <option value="checklist">checklist — Numbered list items</option>
+        <option value="stat_highlight">stat_highlight — Huge stat number</option>
+        <option value="comparison">comparison — Side-by-side</option>
+        <option value="closing">closing — CTA + save/follow</option>
+      </select>
+    </div>
+
+    <div class="control-row">
+      <label>Palette</label>
+      <select id="paletteSelect" onchange="loadPalette()">
+        <option value="paper" selected>Paper Editorial — Cream + Oxblood</option>
+        <option value="slate">Slate Premium — Near-black + Emerald</option>
+        <option value="emerald">Emerald Fresh — Off-white + Teal</option>
+        <option value="amber">Amber Bold — Cream + Amber</option>
+        <option value="coral">Coral Warm — Cream + Coral</option>
+        <option value="custom">Custom</option>
+      </select>
+    </div>
+
+    <div class="control-row">
+      <label>Colors</label>
+      <div class="color-swatches">
+        <input type="color" class="color-input" id="c1" value="#B91C1C" onchange="updateColors()">
+        <input type="color" class="color-input" id="c2" value="#57534E" onchange="updateColors()">
+        <input type="color" class="color-input" id="c3" value="#1C1917" onchange="updateColors()">
+        <input type="color" class="color-input" id="c4" value="#F5F0E8" onchange="updateColors()">
+      </div>
+    </div>
+
+    <div class="control-row" style="gap: 4px;">
+      <label style="font-size: 9px;">Accent</label>
+      <label style="font-size: 9px; width: auto;">Accent2</label>
+      <label style="font-size: 9px; width: auto;">Text</label>
+      <label style="font-size: 9px; width: auto;">BG</label>
+    </div>
+
+  </div>
+
+  <div class="editor-label">
+    <span>CSS Editor — edit & auto-preview</span>
+    <button class="copy-btn" onclick="copyCSS()">📋 Copy CSS</button>
+  </div>
+  <textarea class="css-editor" id="cssEditor" spellcheck="false" oninput="updatePreview()"></textarea>
+
+  <div class="editor-actions">
+    <button class="btn btn-primary" onclick="updatePreview()">👁 Refresh</button>
+    <button class="btn btn-secondary" onclick="resetCSS()">↺ Reset</button>
+    <button class="btn btn-export" onclick="exportJPEG()">⬇ Render JPEG</button>
+  </div>
+
+</div>
+
+<!-- ═══ RIGHT PANEL: PREVIEW ═══ -->
+<div class="preview-area">
+  <div class="preview-info" id="previewInfo">1080 × 1350px</div>
+  <div class="scale-wrapper">
+    <div class="scale-inner" id="slideContainer">
+      <!-- Slide content injected here -->
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     SAMPLE DATA (edit this to test your layouts)
+     ═══════════════════════════════════════════════════════════════ -->
+<script>
+const SLIDE_DATA = {
+  numbered_tip: {
+    n: 1, total: 5,
+    number: "01",
+    title: "Pahami Risiko Sebelum Mulai",
+    body: "Setiap investasi punya risiko. Pelajari instrumennya, pahami downside-nya, baru masuk. Jangan FOMO.",
+    topic: "Investasi Pemula"
+  },
+  quote: {
+    n: 2, total: 5,
+    body: "Jangan simpan semua telur di satu keranjang",
+    source: "Prinsip Diversifikasi",
+    topic: "Investasi Pemula"
+  },
+  checklist: {
+    n: 3, total: 5,
+    title: "Checklist Sebelum Beli Saham",
+    items: [
+      { title: "Baca laporan keuangan", desc: "Minimal 3 tahun terakhir" },
+      { title: "Cek valuasi PB/PE", desc: "Bandingkan rata-rata industri" },
+      { title: "Pahami model bisnis", desc: "Cara perusahaan cari duit" },
+    ],
+    topic: "Investasi Pemula"
+  },
+  stat_highlight: {
+    n: 4, total: 5,
+    context: "Data historis 10 tahun",
+    stat_value: "12%",
+    title: "Rata-rata return IHSG per tahun",
+    detail: "Lebih tinggi dari inflasi dan deposito",
+    topic: "Investasi Pemula"
+  },
+  comparison: {
+    n: 5, total: 5,
+    title: "Saham vs Reksa Dana",
+    left_label: "Saham",
+    right_label: "Reksa Dana",
+    left_items: [
+      { text: "Risiko tinggi" },
+      { text: "Pilih sendiri", bold: true },
+      { text: "Potensi return besar" },
+    ],
+    right_items: [
+      { text: "Dikelola pro", bold: true },
+      { text: "Modal kecil" },
+      { text: "Lebih diversifikasi" },
+    ],
+    topic: "Investasi Pemula"
+  },
+  closing: {
+    n: 5, total: 5,
+    title: "Mulai Investasi Hari Ini!",
+    body: "Save post ini untuk referensi nanti",
+    icon: "→",
+    topic: "Investasi Pemula"
+  },
+};
+
+// ═══ PALETTES ═══
+// Order: [accent, accent2, fg/text, bg]
+// Designed as FLAT, single-accent systems. NO gradient pairs.
+const PALETTES = {
+  paper:   ["#B91C1C", "#57534E", "#1C1917", "#F5F0E8"],  // cream + oxblood (Editorial)
+  slate:   ["#22C55E", "#525252", "#FAFAFA", "#0A0A0B"],  // near-black + emerald (Institutional)
+  emerald: ["#0F766E", "#525252", "#171717", "#FAFAFA"],  // off-white + teal (Soft Structuralism)
+  amber:   ["#C2410C", "#78716C", "#1C1917", "#FFFBEB"],  // cream + amber/terracotta
+  coral:   ["#E11D48", "#78716C", "#1C1917", "#FFF8F0"],  // warm cream + coral
+};
+
+// ═══ COLOR COMPUTATION ═══
+function hexToRgb(h) {
+  h = h.replace('#','');
+  return [parseInt(h.substr(0,2),16), parseInt(h.substr(2,2),16), parseInt(h.substr(4,2),16)];
+}
+function rgbToHex(r,g,b) {
+  return '#' + [r,g,b].map(x => Math.round(x).toString(16).padStart(2,'0')).join('');
+}
+function mix(bg, accent, ratio) {
+  const [br,bg_,bb] = hexToRgb(bg);
+  const [ar,ag,ab] = hexToRgb(accent);
+  return rgbToHex(br*(1-ratio)+ar*ratio, bg_*(1-ratio)+ag*ratio, bb*(1-ratio)+ab*ratio);
+}
+
+function computeColors(c1, c2, c3, c4) {
+  // c1=accent, c2=accent2/secondary, c3=fg, c4=bg
+  // Direction A "Quiet Premium Editorial": flat, single-accent, no gradient text.
+  // Two semantic colors for comparison layout: positive=accent, negative=fg dimmed.
+  return `
+  --accent: ${c1};
+  --accent2: ${c2};
+  --fg: ${c3};
+  --bg: ${c4};
+  --text-muted: ${mix(c4, c3, 0.58)};
+  --muted: ${mix(c4, c3, 0.55)};
+  --border: ${mix(c4, c3, 0.18)};
+  --accent-soft: ${mix(c4, c1, 0.10)};
+  --accent-line: ${mix(c4, c1, 0.30)};
+  --tag-bg: ${mix(c4, c1, 0.08)};
+  --tag-border: ${mix(c4, c1, 0.22)};
+  --dot-color: ${mix(c4, c3, 0.10)};
+  --negative-fg: ${mix(c4, c3, 0.55)};
+  --negative-bar: ${mix(c4, c3, 0.30)};
+  --positive-fg: ${c1};
+  --positive-bar: ${c1};
+  `;
+}
+
+// ═══ LAYOUT HTML GENERATORS ═══
+function slideNumber(n, total) {
+  // Slide number stays top-right but smaller — replaced by progress bar as primary indicator.
+  return `<div class="slide-number">${String(n).padStart(2,'0')} / ${String(total).padStart(2,'0')}</div>`;
+}
+function progressBar(n, total) {
+  return `<div class="progress-bar" style="--n:${n}; --total:${total};"><span></span></div>`;
+}
+function swipeCue() {
+  // Right-edge nudge cue — only on content slides (not first, not last).
+  return `<div class="swipe-cue" aria-hidden="true"><span>Swipe</span><span class="swipe-arrow">→</span></div>`;
+}
+function brandTag(topic) {
+  const brand = topic.split(' ').slice(0,3).join(' ');
+  return `<div class="brand-tag"><span class="brand-dot"></span>${brand}</div>`;
+}
+function decoOrbs() {
+  // Deprecated. Returns empty — old decoration removed in editorial refactor.
+  return '';
+}
+function decoCorners() {
+  // Deprecated.
+  return '';
+}
+
+const LAYOUTS = {
+  numbered_tip: (d) => `
+    <div class="slide layout-numbered_tip">
+      ${slideNumber(d.n, d.total)}
+      <div class="step-tag">Step ${d.number}</div>
+      <div class="number">${d.number}</div>
+      <h2 class="title">${d.title}</h2>
+      <p class="body">${d.body}</p>
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+      ${swipeCue()}
+    </div>`,
+
+  quote: (d) => `
+    <div class="slide layout-quote">
+      ${slideNumber(d.n, d.total)}
+      <div class="quote-eyebrow">&ldquo;&rdquo; Kutipan</div>
+      <div class="quote-rule"></div>
+      <p class="quote-text">${d.body}</p>
+      ${d.source ? `<div class="quote-source">${d.source}</div>` : ''}
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+      ${swipeCue()}
+    </div>`,
+
+  checklist: (d) => `
+    <div class="slide layout-checklist">
+      ${slideNumber(d.n, d.total)}
+      <div class="checklist-eyebrow">Checklist</div>
+      <h2 class="checklist-title">${d.title}</h2>
+      <ol class="items">
+        ${d.items.map((it,i) => `
+        <li class="item">
+          <span class="item-num">${String(i+1).padStart(2,'0')}</span>
+          <div class="item-content">
+            <div class="item-title">${it.title}</div>
+            ${it.desc ? `<div class="item-desc">${it.desc}</div>` : ''}
+          </div>
+        </li>`).join('')}
+      </ol>
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+      ${swipeCue()}
+    </div>`,
+
+  stat_highlight: (d) => `
+    <div class="slide layout-stat_highlight">
+      ${slideNumber(d.n, d.total)}
+      ${d.context ? `<div class="stat-context">${d.context}</div>` : ''}
+      <div class="stat-value">${d.stat_value}</div>
+      <h2 class="stat-label">${d.title}</h2>
+      ${d.detail ? `<p class="stat-detail">${d.detail}</p>` : ''}
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+      ${swipeCue()}
+    </div>`,
+
+  comparison: (d) => `
+    <div class="slide layout-comparison">
+      ${slideNumber(d.n, d.total)}
+      <div class="comparison-eyebrow">Perbandingan</div>
+      <h2 class="comparison-title">${d.title}</h2>
+      <div class="columns">
+        <div class="col col-left">
+          <div class="col-label col-label-negative">${d.left_label}</div>
+          <ul class="col-items">
+            ${d.left_items.map(it => `
+            <li class="col-item ${it.bold?'':'muted'}"><span class="col-bullet"></span>${it.text}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="col-divider"></div>
+        <div class="col col-right">
+          <div class="col-label col-label-positive">${d.right_label}</div>
+          <ul class="col-items">
+            ${d.right_items.map(it => `
+            <li class="col-item ${it.bold?'':'muted'}"><span class="col-bullet"></span>${it.text}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+      ${swipeCue()}
+    </div>`,
+
+  closing: (d) => `
+    <div class="slide layout-closing">
+      ${slideNumber(d.n, d.total)}
+      <div class="closing-eyebrow">Penutup</div>
+      <div class="closing-mark">${d.icon || '↗'}</div>
+      <h2 class="cta-title">${d.title}</h2>
+      ${d.body ? `<p class="cta-subtitle">${d.body}</p>` : ''}
+      <div class="cta-actions">
+        <span class="cta-badge primary">Simpan post ini</span>
+        <span class="cta-badge secondary">Follow untuk lanjutan</span>
+      </div>
+      ${brandTag(d.topic)}
+      ${progressBar(d.n, d.total)}
+    </div>`,
+};
+
+// ═══════════════════════════════════════════════════════════════
+// CSS TEMPLATES — this is what you edit!
+// Each layout gets its own CSS block. Edit freely.
+// ═══════════════════════════════════════════════════════════════
+
+const CSS_TEMPLATES = {
+
+// ── numbered_tip ──────────────────────────────────────────────
+// Direction A "Quiet Premium Editorial":
+//   - Left-aligned vertical flow (F-pattern)
+//   - Number is a massive italic serif anchor, solid accent (NO gradient)
+//   - No card box; thin accent rule separates number from title
+//   - Mono step tag as eyebrow
+numbered_tip: `/* numbered_tip — Editorial number + title + body */
+.layout-numbered_tip {
+  justify-content: center;
+  padding-top: 120px;
+  padding-bottom: 140px;
+}
+.layout-numbered_tip .step-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 28px;
+}
+.layout-numbered_tip .number {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 144;
+  font-size: 240px;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 0.82;
+  letter-spacing: -0.045em;
+  color: var(--accent);
+  margin-left: -14px;
+}
+.layout-numbered_tip .title {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 60px;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  margin-top: 36px;
+  max-width: 820px;
+}
+.layout-numbered_tip .body {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 720px;
+  margin-top: 28px;
+}
+/* Single signature decoration: thin accent rule under number */
+.layout-numbered_tip::before {
+  content: '';
+  position: absolute;
+  left: 72px;
+  top: calc(50% - 60px);
+  width: 56px;
+  height: 1px;
+  background: var(--accent);
+}
+`,
+
+// ── quote ─────────────────────────────────────────────────────
+// Direction A: Replace giant centered quote mark with editorial
+// thin rule + oversized italic serif body. Source as small caps.
+quote: `/* quote — Editorial pull-quote */
+.layout-quote {
+  justify-content: center;
+  padding-top: 140px;
+  padding-bottom: 140px;
+}
+.layout-quote .quote-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.layout-quote .quote-rule {
+  width: 64px;
+  height: 1px;
+  background: var(--accent);
+  margin: 24px 0 40px;
+}
+.layout-quote .quote-text {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 144;
+  font-size: 64px;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  max-width: 880px;
+  color: var(--fg);
+}
+.layout-quote .quote-source {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 36px;
+}
+.layout-quote .quote-source::before {
+  content: '— ';
+  color: var(--accent);
+}
+`,
+
+// ── checklist ─────────────────────────────────────────────────
+// Direction A: list items separated by thin rules, NO cards.
+// Each item-num is a small monospace tag.
+checklist: `/* checklist — Numbered list, editorial rule-separated */
+.layout-checklist {
+  justify-content: flex-start;
+  padding-top: 130px;
+  padding-bottom: 140px;
+}
+.layout-checklist .checklist-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+.layout-checklist .checklist-title {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 50px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  max-width: 820px;
+}
+.layout-checklist .items {
+  list-style: none;
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+}
+.layout-checklist .item {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 28px 0;
+  border-top: 1px solid var(--border);
+}
+.layout-checklist .item:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.layout-checklist .item-num {
+  flex-shrink: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  padding-top: 10px;
+  min-width: 36px;
+}
+.layout-checklist .item-content {
+  flex: 1;
+}
+.layout-checklist .item-title {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.layout-checklist .item-desc {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin-top: 8px;
+  max-width: 680px;
+}
+`,
+
+// ── stat_highlight ────────────────────────────────────────────
+// Direction B "Institutional Tension":
+//   - Stat as SOLID hero (no gradient), massive weight
+//   - Left-aligned for tension
+//   - Vertical accent rule on left edge
+stat_highlight: `/* stat_highlight — Institutional hero stat */
+.layout-stat_highlight {
+  justify-content: center;
+  padding-top: 130px;
+  padding-bottom: 140px;
+}
+.layout-stat_highlight .stat-context {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 32px;
+}
+.layout-stat_highlight .stat-value {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 144;
+  font-size: 320px;
+  font-weight: 500;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  color: var(--fg);
+  margin-left: -16px;
+}
+.layout-stat_highlight .stat-label {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  max-width: 760px;
+  margin-top: 28px;
+}
+.layout-stat_highlight .stat-detail {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 680px;
+  margin-top: 20px;
+}
+/* Signature: vertical accent rule along left content edge */
+.layout-stat_highlight::before {
+  content: '';
+  position: absolute;
+  left: 72px;
+  top: 200px;
+  bottom: 200px;
+  width: 2px;
+  background: var(--accent);
+}
+/* Pull content right of the rule */
+.layout-stat_highlight .stat-context,
+.layout-stat_highlight .stat-value,
+.layout-stat_highlight .stat-label,
+.layout-stat_highlight .stat-detail {
+  margin-left: 56px;
+}
+.layout-stat_highlight .stat-value {
+  margin-left: 40px;
+}
+`,
+
+// ── comparison ────────────────────────────────────────────────
+// Direction A: 2-column with semantic tokens (--negative, --positive)
+// No more hardcoded #ef4444 — colors come from computeColors().
+comparison: `/* comparison — Editorial split, semantic tokens */
+.layout-comparison {
+  justify-content: flex-start;
+  padding-top: 130px;
+  padding-bottom: 140px;
+}
+.layout-comparison .comparison-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+.layout-comparison .comparison-title {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 48px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.layout-comparison .columns {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 36px;
+  margin-top: 52px;
+  flex: 1;
+  align-items: stretch;
+}
+.layout-comparison .col-divider {
+  background: var(--border);
+  width: 1px;
+}
+.layout-comparison .col {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.layout-comparison .col-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  margin-bottom: 28px;
+}
+.layout-comparison .col-label-negative { color: var(--negative-fg); }
+.layout-comparison .col-label-positive { color: var(--positive-fg); }
+.layout-comparison .col-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.layout-comparison .col-item {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 72;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.layout-comparison .col-item.muted {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.layout-comparison .col-bullet {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-self: center;
+}
+.col-left .col-bullet { background: var(--negative-bar); }
+.col-right .col-bullet { background: var(--positive-bar); }
+`,
+
+// ── closing ───────────────────────────────────────────────────
+// Direction A: closing mark as italic serif glyph (no ring/shadow)
+// CTAs as flat pills with one solid accent + one outlined.
+closing: `/* closing — Editorial CTA */
+.layout-closing {
+  justify-content: center;
+  padding-top: 130px;
+  padding-bottom: 140px;
+}
+.layout-closing .closing-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 28px;
+}
+.layout-closing .closing-mark {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 144;
+  font-size: 140px;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 0.9;
+  color: var(--accent);
+  margin-left: -10px;
+  margin-bottom: 28px;
+}
+.layout-closing .cta-title {
+  font-family: 'Fraunces', serif;
+  font-variation-settings: "opsz" 144;
+  font-size: 80px;
+  font-weight: 500;
+  line-height: 1.0;
+  letter-spacing: -0.035em;
+  max-width: 880px;
+}
+.layout-closing .cta-subtitle {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 700px;
+  margin-top: 28px;
+}
+.layout-closing .cta-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 56px;
+  flex-wrap: wrap;
+}
+.layout-closing .cta-badge {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  padding: 16px 28px;
+  border-radius: 100px;
+  letter-spacing: -0.005em;
+}
+.layout-closing .cta-badge.primary {
+  background: var(--accent);
+  color: var(--bg);
+}
+.layout-closing .cta-badge.secondary {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+`,
+
+};
+
+// ═══ SHARED CSS (always present, not editable here) ═══
+const SHARED_CSS = `
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+.slide {
+  width: 1080px; height: 1350px;
+  padding: 100px 80px;
+  display: flex; flex-direction: column;
+  position: relative;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background: var(--bg); color: var(--fg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Subtle paper-grain texture — single background layer, no orbs, no mesh */
+.slide::after {
+  content: ''; position: absolute; inset: 0;
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.45;
+  z-index: 0;
+  pointer-events: none;
+}
+.slide > * { position: relative; z-index: 1; }
+
+/* Slide counter — top right, small, monospaced */
+.slide-number {
+  position: absolute;
+  top: 56px;
+  right: 80px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  z-index: 2;
+}
+
+/* Brand tag — bottom left, monospace + small accent dot */
+.brand-tag {
+  position: absolute;
+  bottom: 56px;
+  left: 80px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Progress bar — bottom, replaces reliance on slide-number alone */
+.progress-bar {
+  position: absolute;
+  bottom: 40px;
+  left: 80px;
+  right: 80px;
+  height: 2px;
+  background: var(--border);
+  z-index: 2;
+  overflow: hidden;
+}
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--n, 1) / var(--total, 5) * 100%);
+  background: var(--accent);
+}
+
+/* Swipe cue — right edge, content slides only */
+.swipe-cue {
+  position: absolute;
+  right: 64px;
+  bottom: 78px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.swipe-cue .swipe-arrow {
+  font-size: 18px;
+  font-weight: 400;
+  animation: swipe-nudge 1.6s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+@keyframes swipe-nudge {
+  0%, 100% { transform: translateX(0); opacity: 0.7; }
+  50%      { transform: translateX(6px); opacity: 1; }
+}
+
+/* Editorial primitives (shared) */
+.item-content { flex: 1; }
+`;
+
+// ═══════════════════════════════════════════════════════════════
+// APP LOGIC
+// ═══════════════════════════════════════════════════════════════
+
+let currentLayout = 'numbered_tip';
+let scale = 0.4;
+
+function loadLayout() {
+  currentLayout = document.getElementById('layoutSelect').value;
+  document.getElementById('cssEditor').value = CSS_TEMPLATES[currentLayout];
+  updatePreview();
+}
+
+function loadPalette() {
+  const p = document.getElementById('paletteSelect').value;
+  if (p === 'custom') return;
+  const colors = PALETTES[p];
+  document.getElementById('c1').value = colors[0];
+  document.getElementById('c2').value = colors[1];
+  document.getElementById('c3').value = colors[2];
+  document.getElementById('c4').value = colors[3];
+  updatePreview();
+}
+
+function updateColors() {
+  document.getElementById('paletteSelect').value = 'custom';
+  updatePreview();
+}
+
+function updatePreview() {
+  const c1 = document.getElementById('c1').value;
+  const c2 = document.getElementById('c2').value;
+  const c3 = document.getElementById('c3').value;
+  const c4 = document.getElementById('c4').value;
+
+  const colorVars = computeColors(c1, c2, c3, c4);
+  const layoutCSS = document.getElementById('cssEditor').value;
+  const data = SLIDE_DATA[currentLayout];
+  const slideHTML = LAYOUTS[currentLayout](data);
+
+  const fullHTML = `
+    <style>
+      :root { ${colorVars} }
+      ${SHARED_CSS}
+      ${layoutCSS}
+    </style>
+    ${slideHTML}
+  `;
+
+  document.getElementById('slideContainer').innerHTML = fullHTML;
+
+  // Apply scale transform
+  const inner = document.getElementById('slideContainer');
+  // Reset and scale
+  const wrapper = inner.parentElement;
+  wrapper.style.width = (1080 * scale) + 'px';
+  wrapper.style.height = (1350 * scale) + 'px';
+  inner.style.transform = `scale(${scale})`;
+
+  document.getElementById('previewInfo').textContent = `${currentLayout} — 1080×1350px`;
+}
+
+function copyCSS() {
+  const css = document.getElementById('cssEditor').value;
+  navigator.clipboard.writeText(css).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+function resetCSS() {
+  document.getElementById('cssEditor').value = CSS_TEMPLATES[currentLayout];
+  updatePreview();
+}
+
+async function exportJPEG() {
+  // Use html2canvas approach via canvas
+  const node = document.querySelector('#slideContainer .slide') || document.querySelector('#slideContainer > div');
+
+  // Create a temporary full-size iframe
+  const c1 = document.getElementById('c1').value;
+  const c2 = document.getElementById('c2').value;
+  const c3 = document.getElementById('c3').value;
+  const c4 = document.getElementById('c4').value;
+  const colorVars = computeColors(c1,c2,c3,c4);
+  const layoutCSS = document.getElementById('cssEditor').value;
+  const data = SLIDE_DATA[currentLayout];
+  const slideHTML = LAYOUTS[currentLayout](data);
+
+  const fullHTML = `<!DOCTYPE html><html><head>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=DM+Sans:opsz,wght@9..40,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>:root{${colorVars}} body{margin:0} ${SHARED_CSS} ${layoutCSS}</style>
+    </head><body>${slideHTML}</body></html>`;
+
+  // Open in new window for manual screenshot, or use canvas
+  const blob = new Blob([fullHTML], {type: 'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `carousel_${currentLayout}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  alert('HTML file downloaded! Buka di browser → Ctrl+S → atau screenshot manual.\n\nUntuk production render, Playwright handle ini otomatis.');
+}
+
+// ═══ INIT ═══
+loadLayout();
+</script>
+</body>
+</html>

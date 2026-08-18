@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carousel Forge</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0a0a0a;color:#e4e4e7;padding:20px}
+.container{max-width:600px;margin:0 auto}
+h1{font-size:1.5rem;margin-bottom:4px;color:#fff}
+.sub{color:#71717a;margin-bottom:24px;font-size:.875rem}
+label{display:block;color:#a1a1aa;font-size:.8rem;margin-bottom:4px;margin-top:16px}
+input,select,textarea{width:100%;padding:10px 12px;background:#18181b;border:1px solid #27272a;border-radius:8px;color:#e4e4e7;font-size:.9rem;font-family:inherit}
+textarea{min-height:60px;resize:vertical}
+button{width:100%;padding:12px;background:#22c55e;color:#000;border:none;border-radius:8px;font-weight:600;cursor:pointer;margin-top:20px;font-size:.95rem;transition:background .15s}
+button:hover{background:#16a34a}
+button:disabled{background:#27272a;color:#52525b;cursor:not-allowed}
+.result{margin-top:20px;padding:16px;background:#18181b;border:1px solid #27272a;border-radius:8px;display:none}
+.result pre{font-size:.8rem;white-space:pre-wrap;word-break:break-all;color:#a1a1aa;max-height:400px;overflow-y:auto;margin-top:12px}
+.slide-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}
+.slide-card{background:#18181b;border:1px solid #27272a;border-radius:6px;overflow:hidden}
+.slide-card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.slide-card .label{padding:6px 8px;font-size:.75rem;color:#a1a1aa}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎠 Carousel Forge</h1>
+<p class="sub">Topic-only → auto-generate carousel images with baked-in text</p>
+
+<label>Topic</label>
+<textarea id="topic" placeholder="5 Tips Produktif di Pagi Hari">5 Tips Produktif di Pagi Hari</textarea>
+
+<div style="display:flex;gap:12px">
+  <div style="flex:1">
+    <label>Provider</label>
+    <select id="provider">
+      <option value="gemini">Gemini</option>
+      <option value="chatgpt">ChatGPT</option>
+    </select>
+  </div>
+  <div style="flex:1">
+    <label>Slides</label>
+    <select id="slideCount">
+      <option value="3">3 slides</option>
+      <option value="5" selected>5 slides</option>
+      <option value="7">7 slides</option>
+    </select>
+  </div>
+</div>
+
+<label>Template</label>
+<select id="template">
+  <option value="hybrid_cover" selected>Hybrid Cover (Cover: AI image + Content: HTML typography) — ~45s</option>
+  <option value="ai_illustrated">AI Illustrated (All slides: AI image) — ~200s</option>
+</select>
+
+<button id="btn" onclick="submit()">Generate Carousel</button>
+
+<div id="result" class="result">
+  <div id="statusLine" style="margin-bottom:8px"></div>
+  <div id="caption" style="font-size:.85rem;color:#a1a1aa;margin-bottom:12px"></div>
+  <div id="slideGrid" class="slide-grid"></div>
+  <pre id="json"></pre>
+</div>
+</div>
+
+<script>
+// API key injected server-side
+const API_KEY = "__API_KEY__";
+
+// Derive API base from current URL (/api/carousel/playground → /api/carousel)
+const BASE = window.location.pathname.replace(/\/playground\/?$/, "");
+
+let jobId = null;
+let pollTimer = null;
+
+async function submit() {
+  const topic = document.getElementById('topic').value;
+  const provider = document.getElementById('provider').value;
+  const slideCount = document.getElementById('slideCount').value;
+  const btn = document.getElementById('btn');
+
+  btn.disabled = true;
+  btn.textContent = 'Generating config...';
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('json').textContent = '';
+  document.getElementById('slideGrid').innerHTML = '';
+  document.getElementById('caption').textContent = '';
+
+  try {
+    const resp = await fetch(BASE + '/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+      body: JSON.stringify({ topic, provider, slide_count: parseInt(slideCount), template: document.getElementById('template').value })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || 'Request failed');
+
+    jobId = data.job_id;
+    btn.textContent = 'Generating images...';
+    poll();
+  } catch (e) {
+    btn.textContent = 'Generate Carousel';
+    btn.disabled = false;
+    document.getElementById('statusLine').innerHTML =
+      '<span style="color:#ef4444">❌ ' + e.message + '</span>';
+  }
+}
+
+function poll() {
+  if (!jobId) return;
+  pollTimer = setInterval(async () => {
+    try {
+      const resp = await fetch(BASE + '/jobs/' + jobId, {
+        headers: { 'X-API-Key': API_KEY }
+      });
+      const job = await resp.json();
+      render(job);
+
+      if (['done','failed','blocked','partial'].includes(job.status)) {
+        clearInterval(pollTimer);
+        document.getElementById('btn').textContent = 'Generate Carousel';
+        document.getElementById('btn').disabled = false;
+      }
+    } catch (e) { console.error(e); }
+  }, 3000);
+}
+
+function render(job) {
+  const colors = { pending:'#eab308', running:'#3b82f6', done:'#22c55e', failed:'#ef4444', blocked:'#f97316', partial:'#f97316' };
+  const c = colors[job.status] || '#71717a';
+  document.getElementById('statusLine').innerHTML =
+    `<span class="status-dot" style="background:${c}"></span>` +
+    `<strong>${job.status.toUpperCase()}</strong> — #${job.job_id} — ` +
+    `${job.slides_done}/${job.slide_count} slides`;
+
+  document.getElementById('caption').textContent = job.caption || '';
+
+  const grid = document.getElementById('slideGrid');
+  grid.innerHTML = job.slides.map(s => {
+    const sc = colors[s.status] || '#71717a';
+    const inner = s.image_url
+      ? `<img src="${s.image_url}" loading="lazy">`
+      : `<div style="aspect-ratio:4/5;background:#27272a;display:flex;align-items:center;justify-content:center;color:#52525b;font-size:1.5rem">${s.status === 'running' ? '⏳' : s.status === 'failed' ? '❌' : '○'}</div>`;
+    return `<div class="slide-card">${inner}<div class="label"><span class="status-dot" style="background:${sc}"></span>${s.layout || s.type}: ${s.title || s.overlay_text || s.supporting_text || ''}</div></div>`;
+  }).join('');
+
+  const { slides, ...meta } = job;
+  document.getElementById('json').textContent = JSON.stringify(meta, null, 2);
+}
+</script>
+</body>
+</html>
